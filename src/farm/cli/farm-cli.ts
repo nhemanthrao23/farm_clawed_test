@@ -63,24 +63,42 @@ export function registerFarmCommands(program: Command): void {
     .option("--type <type>", "Analysis type: full, quick, water, fertility, climate", "full")
     .option("--json", "Output as JSON")
     .action(async (options) => {
+      const { handleFarmScheduleRun } = await import("../gateway/farm-methods.js");
+      const sampleReadings = [
+        { timestamp: "2025-01-31T08:00:00Z", sensor_id: "S001", reading_type: "moisture" as const, value: 17, unit: "percent" as const, battery_pct: 57 },
+        { timestamp: "2025-01-31T08:00:00Z", sensor_id: "S001", reading_type: "temperature" as const, value: 54.5, unit: "fahrenheit" as const, battery_pct: 57 },
+        { timestamp: "2025-01-31T08:00:00Z", sensor_id: "S001", reading_type: "ec" as const, value: 0.001, unit: "mS/cm" as const, battery_pct: 57 },
+      ];
+      const profile = options.type === "climate"
+        ? { location: { latitude: 37.7749, longitude: -122.4194 } }
+        : undefined;
+      const result = await handleFarmScheduleRun({
+        type: options.type as "full" | "quick" | "water" | "fertility" | "climate",
+        permacultureDepth: 1,
+        automationLevel: 1,
+        readings: sampleReadings,
+        profile,
+      });
+      if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
       console.log(`Running ${options.type} analysis...\n`);
-      console.log("FARM ANALYSIS - 2025-01-31");
+      console.log("FARM ANALYSIS -", new Date().toISOString().slice(0, 10));
       console.log("==========================\n");
-      console.log("Current Readings:");
-      console.log("  Moisture: 17% (LOW)");
-      console.log("  Temperature: 54.5°F");
-      console.log("  EC: 0.001 mS/cm (VERY LOW)\n");
-      console.log("Recommendations:");
-      console.log("  [HIGH] Water lemon tree with 0.5-1.0 gallons");
-      console.log("         Moisture at 17% is below stress threshold for citrus");
-      console.log("  [MEDIUM] Monitor overnight temperature");
-      console.log("         54°F soil temp with winter conditions warrants watch");
-      console.log("  [LOW] Plan spring fertilization");
-      console.log("         EC very low but winter dormancy means no urgency\n");
-      console.log("Sources used:");
-      console.log("  - sensor_readings.csv");
-      console.log("  - farm_profile.yaml");
-      console.log("  - season_calendar.yaml");
+      console.log("Analysis:", result.analysis);
+      console.log("\nRecommendations:");
+      for (const rec of result.recommendations) {
+        console.log(`  [${rec.priority.toUpperCase()}] ${rec.action}`);
+      }
+      console.log("\nSources used:", result.sourcesUsed.join(", "));
+      if (result.climateInsights && result.climateInsights.length > 0) {
+        console.log("\nClimate Insight Cards:");
+        for (const card of result.climateInsights) {
+          console.log(`  - [${card.type}] ${card.title} (${card.confidence ?? "—"}%)`);
+          console.log(`    ${card.message}`);
+        }
+      }
     });
 
   schedule

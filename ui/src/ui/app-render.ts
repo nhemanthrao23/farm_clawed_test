@@ -47,6 +47,7 @@ import { renderGatewayUrlConfirmation } from "./views/gateway-url-confirmation";
 import "./views/farm-dashboard";
 import "./views/farm-map";
 import "./views/farm-map-dashboard";
+import "./views/farm-climate-dashboard";
 import "./views/farm-equipment";
 import "./views/farm-automations";
 // Floating chat bubble
@@ -247,6 +248,12 @@ export function renderApp(state: AppViewState) {
                 @approve-automation=${(e: CustomEvent) => console.log("Approve:", e.detail)}
                 @reject-automation=${(e: CustomEvent) => console.log("Reject:", e.detail)}
               ></farm-map-dashboard>`
+            : nothing
+        }
+
+        ${
+          state.tab === "farm-climate"
+            ? html`<farm-climate-dashboard-view></farm-climate-dashboard-view>`
             : nothing
         }
 

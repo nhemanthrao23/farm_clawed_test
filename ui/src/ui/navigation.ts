@@ -1,7 +1,10 @@
 import type { IconName } from "./icons.js";
 
 export const TAB_GROUPS = [
-  { label: "Farm", tabs: ["farm-dashboard", "farm-map", "farm-equipment", "farm-automations"] },
+  {
+    label: "Farm",
+    tabs: ["farm-dashboard", "farm-map", "farm-climate", "farm-equipment", "farm-automations"],
+  },
   {
     label: "Control",
     tabs: ["overview", "channels", "instances", "sessions", "cron"],
@@ -13,6 +16,7 @@ export const TAB_GROUPS = [
 export type Tab =
   | "farm-dashboard"
   | "farm-map"
+  | "farm-climate"
   | "farm-equipment"
   | "farm-automations"
   | "overview"
@@ -29,6 +33,7 @@ export type Tab =
 const TAB_PATHS: Record<Tab, string> = {
   "farm-dashboard": "/farm",
   "farm-map": "/farm/map",
+  "farm-climate": "/farm/climate",
   "farm-equipment": "/farm/equipment",
   "farm-automations": "/farm/automations",
   overview: "/overview",
@@ -110,6 +115,8 @@ export function iconForTab(tab: Tab): IconName {
       return "home";
     case "farm-map":
       return "mapPin";
+    case "farm-climate":
+      return "globe";
     case "farm-equipment":
       return "settings";
     case "farm-automations":
@@ -145,6 +152,8 @@ export function titleForTab(tab: Tab) {
       return "farm_clawed";
     case "farm-map":
       return "Farm";
+    case "farm-climate":
+      return "Climate Resilience";
     case "farm-equipment":
       return "Equipment";
     case "farm-automations":
@@ -180,6 +189,8 @@ export function subtitleForTab(tab: Tab) {
       return "The ChatGPT of autonomous farming";
     case "farm-map":
       return "Map view with AI insights and automations";
+    case "farm-climate":
+      return "Predictive model, stress events, and key takeaways.";
     case "farm-equipment":
       return "Equipment status, maintenance, and adoption guidance.";
     case "farm-automations":

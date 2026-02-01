@@ -1,7 +1,22 @@
-import { spawn } from "node:child_process";
+import { spawn, execSync } from "node:child_process";
 import os from "node:os";
 
-const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+function hasPnpm() {
+  try {
+    execSync(process.platform === "win32" ? "where pnpm" : "command -v pnpm", {
+      stdio: "pipe",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const testRunner = hasPnpm()
+  ? process.platform === "win32"
+    ? "pnpm.cmd"
+    : "pnpm"
+  : "npx";
 
 const runs = [
   {
@@ -61,7 +76,7 @@ const runOnce = (entry, extraArgs = []) =>
       (acc, flag) => (acc.includes(flag) ? acc : `${acc} ${flag}`.trim()),
       nodeOptions,
     );
-    const child = spawn(pnpm, args, {
+    const child = spawn(testRunner, args, {
       stdio: "inherit",
       env: { ...process.env, VITEST_GROUP: entry.name, NODE_OPTIONS: nextNodeOptions },
       shell: process.platform === "win32",

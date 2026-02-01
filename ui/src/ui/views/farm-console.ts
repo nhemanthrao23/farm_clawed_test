@@ -200,7 +200,7 @@ export class FarmConsoleView extends LitElement {
   ];
 
   @state()
-  private sources = ["sensor_readings.csv", "farm_profile.yaml", "season_calendar.yaml", "irrigation-policy skill"];
+  private sources = ["sensor_readings.csv", "farm_profile.yaml", "season_calendar.yaml", "irrigation-policy skill", "climate-resilience-engine skill"];
 
   override render() {
     return html`

@@ -209,6 +209,7 @@ export const DAY_1_ANALYSIS = {
     "farm_profile (zone 9b, citrus)",
     "season_calendar (winter)",
     "irrigation-policy skill",
+    "climate-resilience-engine skill",
   ],
 };
 

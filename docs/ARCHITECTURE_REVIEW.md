@@ -250,6 +250,7 @@ skills/
 │   ├── irrigation-policy/
 │   ├── fertility-plan/
 │   ├── microclimate-risk/
+│   ├── climate-resilience-engine/
 │   ├── ipm-observation/
 │   └── seasonal-planner/
 └── farm-permaculture/ # Permaculture skills (depth 2-3)

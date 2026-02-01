@@ -34,6 +34,8 @@ This skill uses:
 - `season_calendar.yaml` - Frost windows
 - Weather forecast APIs (when available)
 
+For automated predictions with NOAA and confidence scores, use the **climate-resilience-engine** skill (schedule run type=climate or Climate Resilience dashboard).
+
 ## Risk Thresholds
 
 ### Cold/Frost Risk

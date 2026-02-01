@@ -162,7 +162,7 @@ const LEAFLET_CSS = `
 }
 `;
 
-// AI Insight interface
+// AI Insight interface (climate insights may include confidence from stress predictor)
 export interface AIInsight {
   id: string;
   type: "info" | "warning" | "action" | "success";
@@ -170,6 +170,8 @@ export interface AIInsight {
   message: string;
   timestamp: string;
   assetId?: string;
+  /** Confidence 0–100% from Climate Resilience engine (Jidoka-aligned) */
+  confidence?: number;
 }
 
 // Automation proposal interface
@@ -356,11 +358,25 @@ export class FarmMapDashboard extends LitElement {
       border-left-color: var(--ok, #22c55e);
     }
 
+    .insight-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+
     .insight-title {
       font-size: 0.8rem;
       font-weight: 500;
       color: var(--text-strong, #fafafa);
-      margin-bottom: 0.25rem;
+      flex: 1;
+    }
+
+    .insight-confidence {
+      font-size: 0.65rem;
+      color: var(--ok, #22c55e);
+      flex-shrink: 0;
     }
 
     .insight-message {
@@ -841,7 +857,12 @@ export class FarmMapDashboard extends LitElement {
               `
             : this.insights.map(insight => html`
                 <div class="insight-card ${insight.type}">
-                  <div class="insight-title">${insight.title}</div>
+                  <div class="insight-header">
+                    <span class="insight-title">${insight.title}</span>
+                    ${insight.confidence != null ? html`
+                      <span class="insight-confidence">${insight.confidence}%</span>
+                    ` : nothing}
+                  </div>
                   <div class="insight-message">${insight.message}</div>
                   <div class="insight-time">${this.formatTime(insight.timestamp)}</div>
                 </div>

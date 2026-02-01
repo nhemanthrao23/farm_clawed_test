@@ -10,6 +10,7 @@ export * from "./ai/index.js";
 export * from "./roi/index.js";
 export * from "./photos/index.js";
 export * from "./gateway/index.js";
+export * from "./climate/index.js";
 export * from "./cli/index.js";
 
 // Re-export types

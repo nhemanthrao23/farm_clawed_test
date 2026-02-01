@@ -21,6 +21,13 @@ import {
 } from "../safety/approval-policy.js";
 import { checkGuardrails, allGuardrailsPass } from "../safety/guardrails.js";
 import type { SensorReading } from "../schemas/sensor-readings.js";
+import {
+  fetchNOAAForecast,
+  predictCropStress,
+  buildStressInput,
+  buildInsightCards,
+  stressEventToJidokaEvent,
+} from "../climate/index.js";
 
 // In-memory storage (would be replaced with actual persistence)
 let auditEntries: AuditEntry[] = [];
@@ -48,6 +55,20 @@ export async function handleFarmContextGet(params: {
   };
 }
 
+/** Default farm location when profile has no coordinates (San Francisco) */
+const DEFAULT_LOCATION = { latitude: 37.7749, longitude: -122.4194 };
+
+function getLocationFromProfile(profile?: Record<string, unknown>): {
+  latitude: number;
+  longitude: number;
+} {
+  const loc = profile?.location as { latitude?: number; longitude?: number } | undefined;
+  if (loc && typeof loc.latitude === "number" && typeof loc.longitude === "number") {
+    return { latitude: loc.latitude, longitude: loc.longitude };
+  }
+  return DEFAULT_LOCATION;
+}
+
 /**
  * Handle farm.schedule.run
  */
@@ -56,30 +77,137 @@ export async function handleFarmScheduleRun(params: {
   permacultureDepth: number;
   automationLevel: number;
   readings: SensorReading[];
+  profile?: Record<string, unknown>;
 }): Promise<FarmScheduleRunResponse> {
   const runId = `run_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-  // Build context from readings
+  // Climate run: NOAA + stress predictor + insight cards
+  if (params.type === "climate") {
+    const location = getLocationFromProfile(params.profile);
+    const forecastResult = await fetchNOAAForecast(location, { includeHourly: true });
+
+    if (!forecastResult.ok) {
+      const { getFallbackForQuery } = await import("../ai/fallback.js");
+      const context = buildFallbackContext(params.readings, {
+        permacultureDepth: params.permacultureDepth,
+        automationLevel: params.automationLevel,
+      });
+      const response = getFallbackForQuery("climate", context);
+      const recommendations: FarmScheduleRunResponse["recommendations"] = [];
+      if (response.recommendations) {
+        for (const rec of response.recommendations) {
+          recommendations.push({
+            action: rec.action,
+            priority: rec.priority,
+            requiresApproval: false,
+          });
+        }
+      }
+      const auditEntry = createAuditEntry({
+        entryType: "system_event",
+        actor: "farm_scheduler",
+        action: "Schedule run (climate)",
+        details: { runId, noaaError: forecastResult.error, fallbackUsed: true },
+        previousHash: auditEntries.length > 0 ? auditEntries[auditEntries.length - 1].hash : undefined,
+      });
+      auditEntries.push(auditEntry);
+      return {
+        runId,
+        timestamp: new Date().toISOString(),
+        analysis: `${response.content} (NOAA unavailable: ${forecastResult.error})`,
+        recommendations,
+        sourcesUsed: response.sourcesUsed,
+        fallbackUsed: true,
+      };
+    }
+
+    const readingsForInput = params.readings.map((r) => ({
+      reading_type: r.reading_type,
+      value: r.value,
+      unit: r.unit,
+    }));
+    const stressInput = buildStressInput(
+      readingsForInput,
+      forecastResult.periods,
+      forecastResult.hourly,
+    );
+    const stressEvents = predictCropStress(stressInput);
+    const climateInsights = buildInsightCards(stressEvents);
+
+    const recommendations: FarmScheduleRunResponse["recommendations"] = [];
+    const policy = getApprovalPolicy(params.automationLevel);
+    for (const event of stressEvents) {
+      const action = event.recommendedActions[0] ?? event.message;
+      const priority =
+        event.severity === "emergency" ? "high" : event.severity === "critical" ? "high" : "medium";
+      let approvalId: string | undefined;
+      if (policy.requiresApproval && priority !== "low") {
+        const approval = createApprovalRequest({
+          actionType: "climate",
+          proposedAction: action,
+          reason: event.message,
+          automationLevel: params.automationLevel,
+        });
+        approvalRequests.push(approval);
+        approvalId = approval.id;
+      }
+      recommendations.push({
+        action,
+        priority,
+        requiresApproval: policy.requiresApproval,
+        approvalId,
+      });
+      const jidokaEvent = stressEventToJidokaEvent(event);
+      if (jidokaEvent) {
+        // Optional: persist or emit Jidoka event for audit
+      }
+    }
+
+    const analysis =
+      stressEvents.length > 0
+        ? `Climate resilience: ${stressEvents.length} stress event(s) (frost/drought/heat). Confidence-scored recommendations below.`
+        : "No imminent crop stress events. Conditions within normal range. Continue monitoring.";
+
+    const auditEntry = createAuditEntry({
+      entryType: "system_event",
+      actor: "farm_scheduler",
+      action: "Schedule run (climate)",
+      details: {
+        runId,
+        stressEventCount: stressEvents.length,
+        climateInsightCount: climateInsights.length,
+      },
+      previousHash: auditEntries.length > 0 ? auditEntries[auditEntries.length - 1].hash : undefined,
+    });
+    auditEntries.push(auditEntry);
+
+    return {
+      runId,
+      timestamp: new Date().toISOString(),
+      analysis,
+      recommendations,
+      sourcesUsed: ["sensor_readings.csv", "noaa_forecast"],
+      fallbackUsed: false,
+      climateInsights,
+    };
+  }
+
+  // Build context from readings (non-climate runs)
   const context = buildFallbackContext(params.readings, {
     permacultureDepth: params.permacultureDepth,
     automationLevel: params.automationLevel,
   });
 
-  // Generate analysis (using fallback for now)
   const queryType =
     params.type === "water"
       ? "water"
       : params.type === "fertility"
         ? "fertilize"
-        : params.type === "climate"
-          ? "climate"
-          : "general";
+        : "general";
 
-  // Import dynamically to avoid circular deps
   const { getFallbackForQuery } = await import("../ai/fallback.js");
   const response = getFallbackForQuery(queryType, context);
 
-  // Build recommendations
   const recommendations: FarmScheduleRunResponse["recommendations"] = [];
 
   if (response.recommendations) {
@@ -108,7 +236,6 @@ export async function handleFarmScheduleRun(params: {
     }
   }
 
-  // Log to audit
   const auditEntry = createAuditEntry({
     entryType: "system_event",
     actor: "farm_scheduler",

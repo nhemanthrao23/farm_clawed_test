@@ -61,6 +61,16 @@ export const FarmScheduleRunRequestSchema = z.object({
     .optional(),
 });
 
+const ClimateInsightCardSchema = z.object({
+  id: z.string(),
+  type: z.enum(["info", "warning", "action", "success"]),
+  title: z.string(),
+  message: z.string(),
+  timestamp: z.string(),
+  confidence: z.number().optional(),
+  assetId: z.string().optional(),
+});
+
 export const FarmScheduleRunResponseSchema = z.object({
   runId: z.string(),
   timestamp: z.string(),
@@ -75,6 +85,7 @@ export const FarmScheduleRunResponseSchema = z.object({
   ),
   sourcesUsed: z.array(z.string()),
   fallbackUsed: z.boolean(),
+  climateInsights: z.array(ClimateInsightCardSchema).optional(),
 });
 
 // farm.approval.list
