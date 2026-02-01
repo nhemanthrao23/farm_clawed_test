@@ -69,5 +69,24 @@ IDENTITY.md
 USER.md
 .tgz
 
+# Large installers (exceed GitHub 100MB limit)
+Cursor-darwin-arm64.dmg
+GitHubDesktop-arm64.zip
+node-v*.pkg
+
+# Personal files (do not track in repo)
+.localized
+Immigration/
+Investments/
+KyroSonics/
+Photos/
+Software Setups/
+Songs/
+Taxes/
+2025-04-13*.pdf
+20250702-statements*.pdf
+NBA Return.pdf
+Urban Traffic School*.pdf
+
 # local tooling
 .serena/
